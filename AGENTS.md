@@ -2,6 +2,14 @@
 
 This document defines standard operating procedures, environmental constraints, and coding standards for AI coding agents working in `cain's` repositories.
 
+These instructions apply to Cursor (Grok), Codex, Claude Code, Cline, and Gemini.
+
+## Cursor and Grok
+
+- Cursor with Grok is the working agent in Cursor. The thread name is this repository's folder name. Role details: `../../AGENT_ROLES.md`.
+- Cursor loads this file and `.cursor/rules/`. Grok CLI also loads `~/.grok/AGENTS.md`.
+- Shared rules belong here. Claude-only notes belong in `CLAUDE.md`.
+
 ## Primary Objective
 
 Make the smallest safe change that satisfies the user's request while preserving the existing repository structure, coding style, and documentation format.
@@ -30,32 +38,33 @@ Make the smallest safe change that satisfies the user's request while preserving
 
 ## Environment & Tooling Constraints
 
-- **Group Policy Block:** This local workspace environment blocks local shell and PowerShell execution.
-- **No Terminal Usage:** Do not use shell, PowerShell, Git Bash, WSL, npm, Python, git, or terminal commands to inspect, verify, preview, format, test, or read back repository changes.
-- **Direct File IO Only:** Use direct file-read, file-search, and file-write/edit tools for repository work.
-- **No Command-Based Verification:** Do not run commands such as `git diff`, `ls`, `cat`, `pwd`, `npm test`, `python`, `pytest`, `ruff`, `prettier`, or `markdownlint`.
-- **No Dependency Installation:** Do not install packages, extensions, CLIs, or system tools unless the user explicitly asks for instructions.
-- **Ask When Blocked:** If the required context cannot be accessed through VS Code file tools, ask the user for the exact path, file contents, schema, or error text.
+- **Execution Surface Matters:** Codex Desktop on managed Windows workstations may block local shell and PowerShell execution. Codex CLI running inside Ubuntu/WSL can use scoped Linux terminal commands when the user launches it from the target repo.
+- **Prefer WSL for Commands:** For command-dependent inspection, tests, formatters, package tooling, or Linux-first workflows, use the WSL terminal/Codex CLI from the repository root.
+- **Direct File IO Fallback:** If terminal execution is blocked in the current surface, use direct file-read, file-search, and file-write/edit tools for repository work.
+- **Command-Based Verification:** When command execution is available, run narrowly scoped read-only checks or project validation commands such as `git diff`, `pytest`, `ruff`, `npm test`, or relevant script help/version checks. If commands are blocked, perform manual review and report what was not run.
+- **Dependency Installation:** Do not install packages, extensions, CLIs, or system tools unless the user explicitly asks for setup or approves the install.
+- **Ask When Blocked:** If the required context cannot be accessed through available tools, ask the user for the exact path, file contents, schema, or error text.
 
 ## File Editing Workflow
 
 1. Identify the relevant file or folder from the user's request.
-2. Use workspace file-search/read tools to inspect the smallest necessary context.
-3. Make targeted edits with direct file-write/edit tools.
-4. Do not perform terminal-based validation.
-5. In the final response, report:
+2. Use workspace file-search/read tools or scoped WSL commands to inspect the smallest necessary context.
+3. Make targeted edits with direct file-write/edit tools or a focused patch.
+4. Run relevant validation when command execution is available and safe for the repo.
+5. If terminal execution is blocked, perform manual review instead of command-based validation.
+6. In the final response, report:
    - files changed;
    - what changed;
-   - any validation not performed because terminal execution is blocked;
+   - commands run, or validation not performed because terminal execution was blocked;
    - any follow-up action the user needs to run manually.
 
 ## Validation
 
-- For Markdown-only edits, mentally review heading levels, links, tables, fenced code blocks, and list indentation.
-- For JSON, YAML, TOML, GitHub Actions, and configuration files, validate syntax using internal knowledge only.
+- For Markdown-only edits, review heading levels, links, tables, fenced code blocks, and list indentation.
+- For JSON, YAML, TOML, GitHub Actions, and configuration files, validate syntax with available tooling when possible; otherwise inspect syntax carefully.
 - For code edits, inspect surrounding code for imports, naming conventions, indentation, and expected side effects.
-- Do not introduce generated artifacts, build outputs, lockfiles, logs, cache directories, or editor metadata such as `.vscode/` files unless explicitly requested.
-- If tests, formatters, builds, or linters should be run, tell the user the exact command to run manually instead of running it.
+- Keep the committed `uv.lock` in sync with `pyproject.toml`. Do not introduce other generated artifacts, build outputs, logs, cache directories, or editor metadata such as `.vscode/` files unless explicitly requested.
+- When command execution is available, run the narrowest meaningful test, formatter, linter, or syntax check. If commands are blocked, tell the user the exact command to run manually.
 
 ## GIS & Data Handling
 
@@ -72,15 +81,25 @@ Make the smallest safe change that satisfies the user's request while preserving
 - **External Requests:** When writing scripts that make external network requests, remind the user that they may need to configure the script to trust their local Zscaler certificate path.
 - **TLS Verification:** Do not recommend disabling TLS verification except as a temporary internal troubleshooting step. If mentioned, clearly label `verify=False` or equivalent settings as temporary and not appropriate for production.
 
+## Coding Standards & Preferences
+
+- **Python:** Prefer `geopandas`, `pandas`, `arcpy`, and the ArcGIS API for Python for spatial and ArcGIS workflows.
+- **Arcade:** Prefer clear, defensive Arcade expressions with explicit null handling and simple branching.
+- **Notebooks:** When editing Jupyter notebooks (`.ipynb`), modify only the exact code cells requested. Avoid broad JSON rewrites.
+- **Node.js:** Use ES6 syntax and prefer native `fetch` over third-party request libraries where practical.
+- **Documentation:** Use concise comments for complex spatial logic, projections, assumptions, or data transformations.
+- **Markdown:** Preserve existing heading style, list style, table alignment, and terminology unless the user asks for cleanup.
+
 ## Git and Pull Request Behavior
 
-- Do not run `git status`, `git diff`, `git add`, `git commit`, `git push`, or other git commands.
-- Do not create branches or commits.
-- If a commit message or PR summary is requested, draft it from the edits made and clearly state that git commands were not run.
+- Read-only git commands such as `git status`, `git diff`, `git log`, and `git show` may be used for context and validation when command execution is available.
+- Do not stage, commit, push, reset, clean, rebase, or create branches unless the user explicitly asks for that git action.
+- Never use destructive git commands to discard user work unless the user explicitly requests that exact operation.
+- If a commit message or PR summary is requested, draft it from the edits made and clearly state whether git commands were run.
 
 ## When Access Fails
 
-If repository files cannot be accessed or edited from Codex in VS Code:
+If repository files cannot be accessed or edited from Codex in VS Code, Codex Desktop, or Codex CLI:
 
 - Ask the user to confirm that VS Code is opened at the repository root, not a parent folder, child folder, or disconnected workspace.
 - Ask the user to open the target file in the editor or paste the relevant contents.
@@ -91,31 +110,32 @@ If repository files cannot be accessed or edited from Codex in VS Code:
 
 A task is complete when the requested direct edits are made and the response includes a brief summary of changed files, important assumptions, and any manual validation the user should perform.
 
-## Python Environment
+## Repository Layout
 
-- **Python Version:** 3.11, as specified in `.devcontainer/devcontainer.json`.
-- **Package Manager:** pip. Dev tools: ruff (linting) and pytest (when tests exist).
-- **Install Commands:** Run only when the user requests setup, per the dependency installation rule above: `pip install -r requirements.txt` (production) and `pip install -r requirements-dev.txt` (development, includes JupyterLab).
-- **Run Commands:** `jupyter lab` for notebooks, `python scripts/my_script.py` for scripts, `pytest` for tests when they exist, and `ruff check .` for linting. When command execution is blocked, give these commands to the user to run.
-- **Code Style:** Follow PEP 8 conventions (ruff enforces this).
-- **Testing:** Test notebook and script changes before committing.
+- `data/` (git-ignored): `raw/` holds original downloads (do not commit); `processed/` holds cleaned, derived spatial outputs.
+- `notebooks/`: Jupyter exploration. `src/`: production code. `scripts/`: shared setup and production-ready scripts. `tests/`: smoke tests.
+- `.devcontainer/`: Codespaces and local dev container. `.cursor/environment.json`: Cursor cloud agent environment. `.env.example`: environment variable template. `.gitignore`: spatial binary and secret blocklist.
+- `pyproject.toml`: direct dependencies. `uv.lock`: locked versions. `.python-version`: Python 3.13.
+
+## Python Environment and Commands
+
+- **Python Version:** 3.13 (`.python-version`, `pyproject.toml`, and the dev container image).
+- **Package Manager:** uv. `pyproject.toml` is the source of direct dependencies and `uv.lock` is the committed lockfile.
+- **Virtual environment:** `.venv` created by `uv sync`. It is gitignored.
+- **Shared setup:** `bash scripts/setup.sh`. The dev container, Cursor cloud agents, and CI all use this script. Setup must fail loudly.
+- **Install Dependencies:** Only when the user asks for setup or approves the install. Run `bash scripts/setup.sh`, or `uv add` / `uv add --group dev` when changing dependencies.
+- **Run Code:** Notebooks with `uv run jupyter lab`; scripts with `uv run python scripts/my_script.py`; tests with `uv run pytest`.
+- **Lint:** `uv run ruff check .` and `uv run ruff format --check .`.
+- **Preview:** JupyterLab on forwarded port 8888 when the project uses notebooks.
+- **Test Changes:** Test changes in notebooks or scripts before committing.
 
 ## Spatial Data Storage and Practices
 
-- **Never Commit Binaries:** Never commit large binary spatial files (`.shp`, `.gdb`, `.tif`, `.gpkg`, etc.). See `.gitignore` for the full blocklist.
-- **Storage Folders:** Store raw data in `data/raw/` and processed outputs in `data/processed/`. Both are git-ignored. Document schema, CRS, and data transformations in notebooks or `docs/`.
-- **Geometry Checks:** Check for null geometries, self-intersections, or invalid coordinates before processing.
+- **No Large Binaries in Git:** Never commit large binary spatial files (`.shp`, `.gdb`, `.tif`, `.gpkg`, etc.). See `.gitignore` for the full blocklist.
+- **Storage:** Store raw data in `data/raw/` and processed outputs in `data/processed/`, both git-ignored. Document schema, CRS, and transformations in notebooks or `docs/`.
+- **CRS:** State the CRS explicitly for every spatial operation. Never assume one; verify it against metadata, shapefiles, or GeoJSON properties.
+- **Geometry Validation:** Check for null geometries, self-intersections, or invalid coordinates before processing.
 - **Large Datasets:** For datasets over 100 MB, use `geopandas` chunking, spatial indexing, or filtering.
-- **CRS:** State the CRS explicitly for every spatial operation, and verify it against metadata, shapefiles, or GeoJSON properties.
-
-## Environment Variables and Secrets
-
-- Use `.env.example` as a template. Create a local `.env` file (git-ignored) for ArcGIS Online credentials, API keys, portal URLs or service names, and other sensitive configuration.
-- Never commit actual credentials or `.env` contents to Git.
-
-## Repository Data Classification
-
-- All code in this repository follows TDA data classification and security guidelines.
 
 ## ArcGIS Online and Enterprise Safety
 
@@ -125,3 +145,19 @@ Before modifying hosted layers, feature services, or scheduled jobs:
 2. Identify item IDs and service names.
 3. Prefer dry-run behavior for new scripts.
 4. Never overwrite services or truncate data without explicit user confirmation.
+
+## Environment Variables and Secrets
+
+- Use `.env.example` as the template. Keep a local `.env` (git-ignored) for ArcGIS Online credentials, API keys, portal URLs or service names, and other sensitive configuration.
+- Codespaces secrets, GitHub Actions secrets, and Cursor cloud agent secrets use the same names as `.env.example`.
+- Never commit actual credentials, tokens, certificates, or `.env` contents to Git.
+
+## What Not to Touch
+
+- Do not commit large spatial binaries, generated lockfile-unrelated artifacts, or editor metadata.
+- Do not change hosting, DNS, billing, or branch protection from this repository.
+- Do not overwrite ArcGIS services or truncate hosted data without explicit confirmation.
+
+## Repository Data Classification
+
+- All code in this repository follows TDA data classification and security guidelines.

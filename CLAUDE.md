@@ -9,5 +9,4 @@
 - Claude Code is the quality and security reviewer for this repo, and picks up Codex's unfinished work if Codex runs out of tokens. Role details are in `../../AGENT_ROLES.md`, in the github folder above the repo.
 - Review changes against the verification commands in `AGENTS.md` before reporting them complete.
 - Do not duplicate or override `AGENTS.md` rules here. If a rule belongs for both Codex and Claude, put it in `AGENTS.md`.
-- Claude Code help: run `/help` in Claude Code.
-- Report Claude Code bugs at https://github.com/anthropics/claude-code/issues.
+- Claude Code help: run `/help` in Claude Code, or report bugs at https://github.com/anthropics/claude-code/issues.
