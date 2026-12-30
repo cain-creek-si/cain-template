@@ -1,0 +1,40 @@
+name: Validate template
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Workflows only need repository contents to validate this template.
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to immutable revisions; Dependabot maintains these references.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          python-version: "3.13"
+      - name: Set up the project environment
+        run: bash scripts/setup.sh
+      - name: Sync locked dependencies
+        run: uv sync --locked
+      - name: Lint Python
+        run: uv run --locked ruff check .
+      - name: Check Python formatting
+        run: uv run --locked ruff format --check .
+      - name: Run tests
+        run: uv run --locked pytest
+
+  devcontainer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the development container image
+        run: docker build -f .devcontainer/Dockerfile -t cain-template-dev .devcontainer
